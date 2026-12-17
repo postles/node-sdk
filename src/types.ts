@@ -1,7 +1,7 @@
 /** Types for the Postles send API. */
 
 /** Channels the send API accepts. */
-export type Channel = "email" | "text" | "push" | "webhook"
+export type Channel = "email" | "text" | "push" | "webhook" | "in_app"
 
 /** Send priority; defaults to `high`. */
 export type Priority = "high" | "normal" | "low"
@@ -111,6 +111,19 @@ export interface InlineContent {
 /** A stored template referenced by key, or inline content. */
 export type Content = TemplateContent | InlineContent
 
+/** Inline `in_app` content; `expires_at` defaults to, and may not exceed, 30 days out. */
+export interface InAppContent {
+  template?: never
+  pre_rendered?: boolean
+  title: string
+  body: string
+  html: string
+  custom?: Record<string, unknown>
+  expires_at?: string
+  read_on_show?: boolean
+  screens?: string[]
+}
+
 /**
  * Per-send override of open and click tracking, for a message that should not be
  * tracked at all (a password reset, say), or one that must be tracked whatever
@@ -137,8 +150,8 @@ export interface SendRequestBase {
   /**
    * Optional; the `external_id` of a project user this send is for. Their
    * subscription state decides whether the message goes out, and their stored
-   * profile fills in any `{{user.*}}` variable the request does not set. `to`
-   * is still required.
+   * profile fills in any `{{user.*}}` variable the request does not set, and
+   * any `to` field an email, text or push send leaves out. Required on `in_app`.
    */
   external_user_id?: string
   /**
@@ -158,43 +171,62 @@ export interface SendRequestBase {
   metadata?: Record<string, unknown>
 }
 
-export interface EmailSendRequest extends SendRequestBase {
+/** An inline `to`, or a named user whose profile fills in what `to` leaves out. */
+export type Addressed<R extends RecipientBase> =
+  | { to: R; external_user_id?: string }
+  | { to?: Partial<R>; external_user_id: string }
+
+interface EmailSend extends SendRequestBase {
   channel: "email"
-  to: EmailRecipient
 }
 
-export interface TextSendRequest extends SendRequestBase {
+interface TextSend extends SendRequestBase {
   channel: "text"
-  to: TextRecipient
 }
 
-export interface PushSendRequest extends SendRequestBase {
+interface PushSend extends SendRequestBase {
   channel: "push"
-  to: PushRecipient
 }
+
+export type EmailSendRequest = EmailSend & Addressed<EmailRecipient>
+
+export type TextSendRequest = TextSend & Addressed<TextRecipient>
+
+export type PushSendRequest = PushSend & Addressed<PushRecipient>
 
 export interface WebhookSendRequest extends SendRequestBase {
   channel: "webhook"
   to: WebhookRecipient
 }
 
+export interface InAppSendRequest extends Omit<SendRequestBase, "content"> {
+  channel: "in_app"
+  external_user_id: string
+  to?: never
+  content: TemplateContent | InAppContent
+}
+
 /**
  * Request body for a single send. Discriminated on `channel` so the required
  * recipient field is checked at compile time (e.g. an `email` send must supply
- * `to.email`).
+ * `to.email` or `external_user_id`).
  */
 export type SendRequest =
-  EmailSendRequest | TextSendRequest | PushSendRequest | WebhookSendRequest
+  | EmailSendRequest
+  | TextSendRequest
+  | PushSendRequest
+  | WebhookSendRequest
+  | InAppSendRequest
 
 /**
- * One message in a batch. Only the per-recipient identity (`idempotency_key`, `to`)
- * is required; other fields may be supplied here or inherited from batch-level
- * defaults, so `channel` is optional and the recipient is the generic shape.
+ * One message in a batch. Fields may be supplied here or inherited from
+ * batch-level defaults, so `channel` is optional and the recipient is the
+ * generic shape, left out when the message names a user.
  */
 export interface BatchMessage {
   /** Optional; the SDK fills any omitted key with a generated one before sending. */
   idempotency_key?: string
-  to: Recipient
+  to?: Recipient
   channel?: Channel
   provider_id?: number
   external_user_id?: string

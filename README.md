@@ -71,7 +71,8 @@ Two optional fields tie a send to the consent the recipient has already given:
 
 - `external_user_id` — the `external_id` of a project user. Their subscription
   state decides whether the message goes out, and their stored profile fills in
-  any `{{user.*}}` variable the request does not set. `to` is still required.
+  any `{{user.*}}` variable the request does not set. On email, text and push
+  sends it can replace `to`; see [Sending to a named user](#sending-to-a-named-user).
 - `subscription_id` — the subscription topic the send belongs to. Checked
   against the named user's preferences, or against the suppression list for the
   `to` address when there is no user.
@@ -94,7 +95,56 @@ the suppression list for the address.
   already-rendered content as-is with no compilation.
 
 The `channel` also narrows the required `to` field at compile time — an `email`
-send must supply `to.email`, a `text` send `to.phone`, and so on.
+send must supply `to.email` (or an `external_user_id`), a `text` send `to.phone`,
+and so on.
+
+#### Sending to a named user
+
+An email, text or push send that names an `external_user_id` can leave out `to`.
+Postles uses the user's email, phone or registered devices, along with their
+timezone and locale:
+
+```ts
+await postles.transactional.send({
+  channel: "email",
+  external_user_id: "usr_8812",
+  content: { template: "password-reset" },
+})
+```
+
+Any field you do set in `to` wins over the profile. The profile is read when the
+message goes out, not when the request is accepted. A user with no address for
+the channel, or no devices for a push, gets a `failed` message. VoIP tokens are
+never stored on a user, so a VoIP push still needs `to.tokens`. A webhook send
+always needs `to.url`, and a send with neither `to` nor `external_user_id` does
+not compile.
+
+#### In-app messages
+
+`channel: "in_app"` puts a message in the named user's in-app inbox. It needs
+`external_user_id` and takes no `to`:
+
+```ts
+await postles.transactional.send({
+  channel: "in_app",
+  external_user_id: "usr_8812",
+  content: {
+    title: "Your order shipped",
+    body: "Tap to track it",
+    html: "<p>Order {{user.order_id}} is on its way.</p>",
+  },
+})
+```
+
+- Inline content needs `title`, `body` and `html`, and takes optional `custom`,
+  `expires_at`, `read_on_show` and `screens`. A stored `in_app` template works too.
+- `expires_at` defaults to 30 days after the message is sent and cannot be later
+  than that. A message with a later expiry is recorded `failed`.
+- `sent` means the message is in the user's inbox. Postles also sends a silent
+  push so the app knows to check; that push is best effort.
+- Each API key can send up to 100 in-app messages per second. A request over
+  that is rejected with a `PostlesRateLimitError`, and every in-app item in a
+  batch counts, so one batch holds at most 100 of them. Wait a second and retry.
 
 #### SMS opt-out footer
 
