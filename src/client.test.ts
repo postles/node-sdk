@@ -8,7 +8,7 @@ import {
   PostlesRateLimitError,
   PostlesValidationError,
 } from "./errors"
-import { type Content, type SendRequest } from "./types"
+import { type Content, type InAppContent, type SendRequest } from "./types"
 
 interface Recorded {
   url: string
@@ -303,6 +303,17 @@ describe("transactional.sendBatch", () => {
     })
     expect(result.results).toHaveLength(2)
     expect(result.results[1]!.status).toBe("rejected")
+  })
+
+  it("accepts pre-typed send requests, in-app included, as batch messages", async () => {
+    const { fetch, calls } = recorder(() => jsonResponse({ results: [] }, 202))
+    const content: InAppContent = { title: "t", body: "b", html: "<p>b</p>" }
+    const messages: SendRequest[] = [
+      { channel: "in_app", external_user_id: "u1", content },
+      { channel: "email", external_user_id: "u2", content: { template: "x" } },
+    ]
+    await client(fetch).transactional.sendBatch({ messages })
+    expect(calls[0]!.body).toMatchObject({ messages })
   })
 
   it("fills a generated idempotency_key on batch items that omit one", async () => {

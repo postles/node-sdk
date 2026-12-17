@@ -112,7 +112,7 @@ export interface InlineContent {
 export type Content = TemplateContent | InlineContent
 
 /** Inline `in_app` content; `expires_at` defaults to, and may not exceed, 30 days out. */
-export interface InAppContent {
+export type InAppContent = {
   template?: never
   pre_rendered?: boolean
   title: string
