@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.0
+
+### Added
+
+- Sending to a named user without `to`. An email, text or push send with an
+  `external_user_id` may leave out `to` (or set only part of it); Postles reads
+  the address from the user's profile when the message goes out. A send with
+  neither still does not compile. Webhook sends still need `to.url`.
+- The `in_app` channel: `InAppSendRequest` and `InAppContent`. It needs
+  `external_user_id` and takes no `to`. `expires_at` defaults to, and cannot be
+  later than, 30 days after the send. Each API key can send up to 100 in-app
+  messages per second; a request over that gets a `429`
+  (`PostlesRateLimitError`).
+- `in_app` on `Channel`, so `Message` and `MessageDelivery` carry it.
+
+### Changed
+
+- `to` is optional on a batch message, for items that name a user.
+- `EmailSendRequest`, `TextSendRequest` and `PushSendRequest` are now type
+  aliases rather than interfaces, so they can no longer be extended with
+  `interface ... extends`.
+
 ## 0.1.0
 
 Brings the SDK back in line with the send API. The removed fields were typed

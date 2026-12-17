@@ -8,7 +8,7 @@ import {
   PostlesRateLimitError,
   PostlesValidationError,
 } from "./errors"
-import { type Content, type SendRequest } from "./types"
+import { type Content, type InAppContent, type SendRequest } from "./types"
 
 interface Recorded {
   url: string
@@ -81,6 +81,29 @@ describe("Content typing", () => {
     const withPreRendered: Content = { template: "welcome", pre_rendered: true }
     expect(withInline).toBeTruthy()
     expect(withPreRendered).toBeTruthy()
+  })
+  it("lets a named user replace `to` on email, but not leave out both", () => {
+    const content = { template: "welcome" }
+    const named: SendRequest = {
+      channel: "email",
+      external_user_id: "u1",
+      content,
+    }
+    // @ts-expect-error an email send needs `to` or `external_user_id`
+    const unaddressed: SendRequest = { channel: "email", content }
+    expect(named).toBeTruthy()
+    expect(unaddressed).toBeTruthy()
+  })
+
+  it("requires external_user_id on an in_app send", () => {
+    const content = {
+      title: "Shipped",
+      body: "On its way",
+      html: "<p>Shipped</p>",
+    }
+    // @ts-expect-error an in_app send needs `external_user_id`
+    const anonymous: SendRequest = { channel: "in_app", content }
+    expect(anonymous).toBeTruthy()
   })
 })
 
@@ -159,6 +182,37 @@ describe("transactional.send", () => {
     for (const request of requests) await c.transactional.send(request)
 
     expect(calls.map((call) => call.body)).toEqual(requests)
+  })
+
+  it("sends an in_app message to the named user with no `to`", async () => {
+    const { fetch, calls } = recorder(() =>
+      jsonResponse({ message_id: "msg_in", state: "queued" }, 202),
+    )
+
+    await client(fetch).transactional.send({
+      idempotency_key: "k-in-app",
+      channel: "in_app",
+      external_user_id: "usr_8812",
+      content: {
+        title: "Your order shipped",
+        body: "Tap to track it",
+        html: "<p>Order {{user.order_id}} is on its way.</p>",
+        expires_at: "2027-01-10T00:00:00Z",
+      },
+    })
+
+    expect(calls[0]!.body).toEqual({
+      idempotency_key: "k-in-app",
+      channel: "in_app",
+      external_user_id: "usr_8812",
+      content: {
+        title: "Your order shipped",
+        body: "Tap to track it",
+        html: "<p>Order {{user.order_id}} is on its way.</p>",
+        expires_at: "2027-01-10T00:00:00Z",
+      },
+    })
+    expect(calls[0]!.body).not.toHaveProperty("to")
   })
 
   it("generates an idempotency_key when omitted and returns the one used", async () => {
@@ -249,6 +303,17 @@ describe("transactional.sendBatch", () => {
     })
     expect(result.results).toHaveLength(2)
     expect(result.results[1]!.status).toBe("rejected")
+  })
+
+  it("accepts pre-typed send requests, in-app included, as batch messages", async () => {
+    const { fetch, calls } = recorder(() => jsonResponse({ results: [] }, 202))
+    const content: InAppContent = { title: "t", body: "b", html: "<p>b</p>" }
+    const messages: SendRequest[] = [
+      { channel: "in_app", external_user_id: "u1", content },
+      { channel: "email", external_user_id: "u2", content: { template: "x" } },
+    ]
+    await client(fetch).transactional.sendBatch({ messages })
+    expect(calls[0]!.body).toMatchObject({ messages })
   })
 
   it("fills a generated idempotency_key on batch items that omit one", async () => {
