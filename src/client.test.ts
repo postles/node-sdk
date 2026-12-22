@@ -51,6 +51,25 @@ const client = (
   baseUrl = "https://api.postles.com/v1",
 ) => new PostlesClient({ baseUrl, apiKey: "sk_test_123", fetch: fetchImpl })
 
+describe("baseUrl", () => {
+  it("rejects plain HTTP except on loopback", () => {
+    expect(
+      () =>
+        new PostlesClient({
+          baseUrl: "http://api.example.com",
+          apiKey: "sk_test_123",
+        }),
+    ).toThrow()
+    expect(
+      () =>
+        new PostlesClient({
+          baseUrl: "http://localhost:3000",
+          apiKey: "sk_test_123",
+        }),
+    ).not.toThrow()
+  })
+})
+
 describe("Content typing", () => {
   it("rejects the removed stream and not_before fields at compile time", () => {
     const base = {
@@ -278,6 +297,14 @@ describe("transactional.getMessage", () => {
     expect(calls[0]!.method).toBe("GET")
     expect(calls[0]!.url).toBe("https://api.postles.com/v1/messages/msg%201")
     expect(message.state).toBe("sent")
+  })
+
+  it("rejects dot-segment ids before making a request", async () => {
+    const { fetch, calls } = recorder(() => jsonResponse({}))
+    const transactional = client(fetch).transactional
+    await expect(transactional.getMessage(".")).rejects.toThrow()
+    await expect(transactional.getMessage("..")).rejects.toThrow()
+    expect(calls).toHaveLength(0)
   })
 })
 

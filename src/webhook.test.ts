@@ -40,6 +40,25 @@ describe("verifyWebhookSignature", () => {
     ).toBe(true)
   })
 
+  it("rejects nondecimal timestamp forms", () => {
+    for (const [seconds, value] of [
+      [16, "0x10"],
+      [1000, "1e3"],
+    ] as const) {
+      expect(
+        verifyWebhookSignature({
+          payload: body,
+          signature: sign(body, SECRET, seconds).replace(
+            `t=${seconds}`,
+            `t=${value}`,
+          ),
+          secret: SECRET,
+          nowMs: seconds * 1000,
+        }),
+      ).toBe(false)
+    }
+  })
+
   it("rejects a tampered body", () => {
     const signature = sign(body, SECRET, TIMESTAMP)
     expect(

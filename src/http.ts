@@ -23,6 +23,15 @@ export class HttpClient {
     if (!config.baseUrl) throw new Error("PostlesClient requires a baseUrl")
     if (!config.apiKey) throw new Error("PostlesClient requires an apiKey")
 
+    const url = new URL(config.baseUrl)
+    const loopback =
+      url.hostname === "localhost" ||
+      url.hostname === "[::1]" ||
+      /^127(?:\.\d{1,3}){3}$/.test(url.hostname)
+    if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) {
+      throw new Error("PostlesClient requires an HTTPS baseUrl outside loopback")
+    }
+
     this.baseUrl = config.baseUrl.replace(/\/+$/, "")
     this.apiKey = config.apiKey
     this.timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS

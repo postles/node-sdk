@@ -48,8 +48,7 @@ const parseSignatureHeader = (header: string): ParsedSignature | null => {
     const key = part.slice(0, index).trim()
     const value = part.slice(index + 1).trim()
     if (key === "t") {
-      const parsed = Number(value)
-      if (Number.isFinite(parsed)) timestamp = parsed
+      if (/^\d{1,12}$/.test(value)) timestamp = Number(value)
     } else if (key === "v1") {
       signatures.push(value)
     }

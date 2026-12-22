@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Reject insecure remote API endpoints and dot-segment message IDs.
+- Reject webhook timestamps outside the decimal seconds format.
+- Limit CI permissions, pin workflow actions, and publish through the existing trusted publishing setup.
+
 ## 0.1.0
 
 Brings the SDK back in line with the send API. The removed fields were typed
