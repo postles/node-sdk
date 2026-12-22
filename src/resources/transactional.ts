@@ -50,6 +50,7 @@ export class TransactionalApi {
 
   /** Fetch a message by its id. */
   async getMessage(id: string): Promise<Message> {
+    if (id === "." || id === "..") throw new Error("Invalid message id")
     return this.http.request<Message>({
       method: "GET",
       path: `/messages/${encodeURIComponent(id)}`,
