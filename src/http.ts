@@ -29,7 +29,9 @@ export class HttpClient {
       url.hostname === "[::1]" ||
       /^127(?:\.\d{1,3}){3}$/.test(url.hostname)
     if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) {
-      throw new Error("PostlesClient requires an HTTPS baseUrl outside loopback")
+      throw new Error(
+        "PostlesClient requires an HTTPS baseUrl outside loopback",
+      )
     }
 
     this.baseUrl = config.baseUrl.replace(/\/+$/, "")

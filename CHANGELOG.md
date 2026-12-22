@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1
+## 0.1.2
 
 - Reject insecure remote API endpoints and dot-segment message IDs.
 - Reject webhook timestamps outside the decimal seconds format.
